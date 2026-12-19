@@ -190,9 +190,6 @@ fn finish_writer(writer: CompressWriter) -> XpkgResult<()> {
 /// Append raw bytes as a file entry in the tar archive with uid/gid=0.
 fn append_bytes<W: Write>(tar: &mut Builder<W>, name: &str, data: &[u8]) -> XpkgResult<()> {
     let mut header = tar::Header::new_gnu();
-    header
-        .set_path(name)
-        .map_err(|e| XpkgError::Archive(format!("failed to set path {name}: {e}")))?;
     header.set_size(data.len() as u64);
     header.set_mode(0o644);
     header.set_uid(0);
@@ -204,9 +201,8 @@ fn append_bytes<W: Write>(tar: &mut Builder<W>, name: &str, data: &[u8]) -> Xpkg
     header
         .set_groupname("root")
         .map_err(|e| XpkgError::Archive(format!("failed to set groupname: {e}")))?;
-    header.set_cksum();
 
-    tar.append(&header, data)
+    tar.append_data(&mut header, name, data)
         .map_err(|e| XpkgError::Archive(format!("failed to append {name}: {e}")))?;
 
     Ok(())
@@ -267,18 +263,14 @@ fn append_dir_all<W: Write>(tar: &mut Builder<W>, pkgdir: &Path) -> XpkgResult<(
             header.set_mtime(repro::build_timestamp());
             let _ = header.set_username("root");
             let _ = header.set_groupname("root");
-            header.set_cksum();
 
-            // Directory paths must end with '/'.
+            // Directory paths must end with '/'. `append_data` emits a GNU
+            // long-name extension when the path exceeds the ustar limit.
             let dir_path = format!("{}/", rel_path.display());
-            header
-                .set_path(&dir_path)
-                .map_err(|e| XpkgError::Archive(format!("failed to set path {dir_path}: {e}")))?;
-            header.set_cksum();
-
-            tar.append(&header, &[] as &[u8]).map_err(|e| {
-                XpkgError::Archive(format!("failed to append directory {}: {e}", dir_path))
-            })?;
+            tar.append_data(&mut header, &dir_path, &[] as &[u8])
+                .map_err(|e| {
+                    XpkgError::Archive(format!("failed to append directory {}: {e}", dir_path))
+                })?;
         } else {
             // Regular file.
             let mut header = tar::Header::new_gnu();
@@ -295,16 +287,12 @@ fn append_dir_all<W: Write>(tar: &mut Builder<W>, pkgdir: &Path) -> XpkgResult<(
             header.set_mtime(repro::build_timestamp());
             let _ = header.set_username("root");
             let _ = header.set_groupname("root");
-            header.set_path(rel_path).map_err(|e| {
-                XpkgError::Archive(format!("failed to set path {}: {e}", rel_path.display()))
-            })?;
-            header.set_cksum();
 
             let file = File::open(path).map_err(|e| {
                 XpkgError::Archive(format!("failed to open {}: {e}", path.display()))
             })?;
 
-            tar.append(&header, file).map_err(|e| {
+            tar.append_data(&mut header, rel_path, file).map_err(|e| {
                 XpkgError::Archive(format!("failed to append {}: {e}", rel_path.display()))
             })?;
         }
@@ -621,5 +609,44 @@ mod tests {
         let mut archive = tar::Archive::new(decoder);
         let count = archive.entries().unwrap().count();
         assert!(count > 0);
+    }
+
+    #[test]
+    fn test_archive_supports_long_paths() {
+        let tmp = tempfile::tempdir().unwrap();
+        let pkgdir = setup_pkgdir(&tmp);
+        let outdir = tmp.path().join("out");
+
+        let long_dir = "usr/lib/qt6/qml/Quickshell/VeryLongComponentDirectory/".to_string()
+            + "NestedSegmentForLongPaths/";
+        let long_rel = format!(
+            "{long_dir}quickshell-hyprland-surface-extensions-with-a-very-long-name.qmltypes"
+        );
+        std::fs::create_dir_all(pkgdir.join(&long_dir)).unwrap();
+        std::fs::write(pkgdir.join(&long_rel), "types\n").unwrap();
+
+        let config = XpkgConfig::default();
+        let result = create_package(
+            &config,
+            &test_recipe(),
+            &pkgdir,
+            &outdir,
+            &BuildProvenance::default(),
+        )
+        .unwrap();
+
+        let file = File::open(&result.archive_path).unwrap();
+        let decoder = zstd::Decoder::new(file).unwrap();
+        let mut archive = tar::Archive::new(decoder);
+        let entries: Vec<String> = archive
+            .entries()
+            .unwrap()
+            .filter_map(|entry| entry.ok())
+            .map(|entry| entry.path().unwrap().to_string_lossy().into_owned())
+            .collect();
+        assert!(
+            entries.iter().any(|entry| entry == &long_rel),
+            "long path entry missing from archive: {entries:?}"
+        );
     }
 }
