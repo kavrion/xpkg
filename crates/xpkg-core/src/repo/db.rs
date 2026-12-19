@@ -53,9 +53,64 @@ pub fn write_db(db: &RepoDb) -> XpkgResult<()> {
     let tar_bytes = pack_entries(&db.entries)?;
     let compressed = compress(&tar_bytes, db.compression)?;
 
-    fs::write(&db.db_path, &compressed)
-        .map_err(|e| XpkgError::Io(std::io::Error::new(e.kind(), format!("write db: {e}"))))?;
+    write_atomic(&db.db_path, &compressed)
+        .map_err(|e| XpkgError::Io(std::io::Error::other(format!("write db: {e}"))))?;
 
+    Ok(())
+}
+
+/// Write `bytes` to a sibling temporary file, fsync it and rename it over
+/// `path`. Readers never observe a partially written database or signature.
+pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> XpkgResult<()> {
+    use std::time::{SystemTime, UNIX_EPOCH};
+    let parent = path.parent().unwrap_or_else(|| Path::new("."));
+    fs::create_dir_all(parent).map_err(|e| {
+        XpkgError::Io(std::io::Error::new(
+            e.kind(),
+            format!("create parent dirs for {}: {e}", path.display()),
+        ))
+    })?;
+    let stamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_nanos())
+        .unwrap_or(0);
+    let name = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("repository");
+    let temporary = parent.join(format!(".{name}.{}.{stamp}.tmp", std::process::id()));
+    {
+        use std::io::Write;
+        let mut file = fs::File::create(&temporary).map_err(|e| {
+            XpkgError::Io(std::io::Error::new(
+                e.kind(),
+                format!("create temporary {}: {e}", temporary.display()),
+            ))
+        })?;
+        file.write_all(bytes).map_err(|e| {
+            XpkgError::Io(std::io::Error::new(
+                e.kind(),
+                format!("write temporary {}: {e}", temporary.display()),
+            ))
+        })?;
+        file.sync_all().map_err(|e| {
+            XpkgError::Io(std::io::Error::new(
+                e.kind(),
+                format!("sync temporary {}: {e}", temporary.display()),
+            ))
+        })?;
+    }
+    if let Err(error) = fs::rename(&temporary, path) {
+        let _ = fs::remove_file(&temporary);
+        return Err(XpkgError::Io(std::io::Error::new(
+            error.kind(),
+            format!(
+                "rename {} -> {}: {error}",
+                temporary.display(),
+                path.display()
+            ),
+        )));
+    }
     Ok(())
 }
 
@@ -328,6 +383,28 @@ mod tests {
         let db_path = tmp.path().join("nonexistent.db.tar.zst");
         let db = read_db(&db_path, "empty").unwrap();
         assert!(db.is_empty());
+    }
+
+    #[test]
+    fn test_write_db_is_reproducible_and_atomic() {
+        let tmp = tempfile::tempdir().unwrap();
+        let db_path = tmp.path().join("repro.db.tar.zst");
+        let mut db = RepoDb::new("repro", db_path.clone());
+        add_entry(&mut db, make_entry("zeta", "1.0.0", "1"));
+        add_entry(&mut db, make_entry("alpha", "2.0.0", "1"));
+
+        write_db(&db).unwrap();
+        let first = fs::read(&db_path).unwrap();
+        write_db(&db).unwrap();
+        let second = fs::read(&db_path).unwrap();
+        assert_eq!(first, second, "database bytes must be deterministic");
+
+        let leftover = fs::read_dir(tmp.path())
+            .unwrap()
+            .filter_map(Result::ok)
+            .filter(|entry| entry.file_name().to_string_lossy().ends_with(".tmp"))
+            .count();
+        assert_eq!(leftover, 0, "atomic write must clean its temporary file");
     }
 
     #[test]

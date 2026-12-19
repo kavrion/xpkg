@@ -270,8 +270,9 @@ mod tests {
         let good = "5891b5b522d5df086d0ff0b110fbd9d21bb4fc7163af34d08286a2e846f6be03";
         let bad = "0000000000000000000000000000000000000000000000000000000000000000";
         for (sum, should_pass) in [(good, true), (bad, false)] {
-            let pkgbuild =
-                format!("pkgname=demo\npkgver=1\npkgrel=1\nsource=('data.txt')\nsha256sums=('{sum}')\n");
+            let pkgbuild = format!(
+                "pkgname=demo\npkgver=1\npkgrel=1\nsource=('data.txt')\nsha256sums=('{sum}')\n"
+            );
             fs::write(tmp.path().join("PKGBUILD"), pkgbuild).unwrap();
             let recipe = crate::recipe::parse_pkgbuild(&tmp.path().join("PKGBUILD")).unwrap();
             let manager = SourceManager::new(tmp.path().join("cache"));

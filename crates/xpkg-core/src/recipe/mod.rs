@@ -9,7 +9,7 @@ mod types;
 mod validate;
 mod xbuild;
 
-pub use pkgbuild::parse_pkgbuild;
+pub use pkgbuild::{parse_pkgbuild, pkgbuild_install_script_path};
 pub use types::{BuildSection, DependencySection, PackageSection, Recipe, SourceSection};
 pub use validate::validate_recipe;
 pub use xbuild::parse_xbuild;

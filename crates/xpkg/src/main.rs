@@ -176,6 +176,28 @@ fn cmd_build(config: &XpkgConfig, args: &cli::BuildArgs) -> Result<()> {
         result.duration.as_secs_f64()
     );
 
+    // ── PKGBUILD install script (`.INSTALL`) ────────────────────────
+    if args.pkgbuild {
+        if let Some(install_script) = recipe::pkgbuild_install_script_path(&recipe_path)
+            .with_context(|| {
+                format!(
+                    "failed to resolve install script for {}",
+                    recipe_path.display()
+                )
+            })?
+        {
+            let target = result.pkgdir.join(".INSTALL");
+            std::fs::copy(&install_script, &target).with_context(|| {
+                format!(
+                    "failed to copy install script {} to {}",
+                    install_script.display(),
+                    target.display()
+                )
+            })?;
+            println!("==> Install script: {}", install_script.display());
+        }
+    }
+
     // ── Strip binaries (optional) ───────────────────────────────────
     if build_config.options.strip_binaries {
         let stripped =
@@ -746,25 +768,7 @@ fn cmd_repo_add(config: &XpkgConfig, args: &cli::RepoAddArgs) -> Result<()> {
     );
 
     // ── Sign database (optional) ────────────────────────────────────
-    if args.sign {
-        use xpkg_core::signing::{load_secret_key, sign_file};
-
-        let key_path = std::path::PathBuf::from(&config.options.sign_key);
-        if key_path.as_os_str().is_empty() {
-            anyhow::bail!("--sign requires a signing key; set sign_key in xpkg.conf");
-        }
-
-        let secret_key =
-            load_secret_key(&key_path).with_context(|| "failed to load signing key")?;
-        let sig =
-            sign_file(db_path, &secret_key, false).with_context(|| "failed to sign database")?;
-
-        println!(
-            "    Database signed: {} (key {})",
-            sig.sig_path.display(),
-            sig.key_id
-        );
-    }
+    sign_artifact(config, db_path, args.sign, "Database")?;
 
     // ── Sign history index (optional) ───────────────────────────────
     sign_history(config, &hist_path, args.sign)?;
@@ -888,6 +892,7 @@ fn cmd_repo_remove(config: &XpkgConfig, args: &cli::RepoRemoveArgs) -> Result<()
             write_db(&db).with_context(|| "failed to write repository database")?;
             println!("==> Removed {pkgname} from {}", db_path.display());
             println!("    Repository now contains {} package(s)", db.len());
+            sign_artifact(config, db_path, args.sign, "Database")?;
 
             if let Some(files_path) = sync_files_with_db(db_path, &db)
                 .with_context(|| "failed to update files database")?

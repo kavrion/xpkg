@@ -16,7 +16,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use crate::error::{XpkgError, XpkgResult};
-use crate::repo::db::{append_virtual_file, compress, decompress};
+use crate::repo::db::{append_virtual_file, compress, decompress, write_atomic};
 use crate::repo::types::{DbCompression, RepoDb};
 
 /// Header that starts every `files` virtual file.
@@ -92,12 +92,8 @@ pub fn write_files_db(path: &Path, entries: &BTreeMap<String, Vec<String>>) -> X
     let tar_bytes = pack_files(entries)?;
     let compressed = compress(&tar_bytes, compression)?;
 
-    fs::write(path, &compressed).map_err(|e| {
-        XpkgError::Io(std::io::Error::new(
-            e.kind(),
-            format!("write files db: {e}"),
-        ))
-    })?;
+    write_atomic(path, &compressed)
+        .map_err(|e| XpkgError::Io(std::io::Error::other(format!("write files db: {e}"))))?;
 
     Ok(())
 }
@@ -288,6 +284,22 @@ mod tests {
         let loaded = read_files_db(&files_path).unwrap();
         assert_eq!(loaded.len(), 1);
         assert_eq!(loaded["hello-2.0-1"], updated);
+    }
+
+    #[test]
+    fn test_write_files_db_is_reproducible() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("repro.files.tar.zst");
+        let mut entries = BTreeMap::new();
+        entries.insert(
+            "hello-1.0-1".to_string(),
+            vec!["usr/bin/hello".to_string(), "usr/share/hello".to_string()],
+        );
+        write_files_db(&path, &entries).unwrap();
+        let first = fs::read(&path).unwrap();
+        write_files_db(&path, &entries).unwrap();
+        let second = fs::read(&path).unwrap();
+        assert_eq!(first, second, "files database bytes must be deterministic");
     }
 
     #[test]

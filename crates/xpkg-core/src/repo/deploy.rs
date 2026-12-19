@@ -73,6 +73,24 @@ pub fn deploy_repo(db: &RepoDb, packages_dir: &Path, outdir: &Path) -> XpkgResul
                 XpkgError::Io(std::io::Error::new(e.kind(), format!("copy db sig: {e}")))
             })?;
         }
+        // Clients fetch `<repo>.db.sig`; the database symlink makes that path
+        // resolve to the compressed archive, so publish a matching signature
+        // symlink next to it as well.
+        let db_sig_link = outdir.join(format!("{}.db.sig", db.name));
+        let _ = fs::remove_file(&db_sig_link);
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(format!("{db_filename}.sig"), &db_sig_link).map_err(
+                |e| {
+                    XpkgError::Io(std::io::Error::new(
+                        e.kind(),
+                        format!("create db sig symlink: {e}"),
+                    ))
+                },
+            )?;
+        }
+    } else {
+        let _ = fs::remove_file(outdir.join(format!("{}.db.sig", db.name)));
     }
 
     // ── Files database, symlink and signature (if generated) ────────
@@ -109,6 +127,20 @@ pub fn deploy_repo(db: &RepoDb, packages_dir: &Path, outdir: &Path) -> XpkgResul
                     ))
                 })?;
             }
+            let files_sig_link = outdir.join(format!("{}.files.sig", db.name));
+            let _ = fs::remove_file(&files_sig_link);
+            #[cfg(unix)]
+            {
+                std::os::unix::fs::symlink(format!("{files_filename}.sig"), &files_sig_link)
+                    .map_err(|e| {
+                        XpkgError::Io(std::io::Error::new(
+                            e.kind(),
+                            format!("create files sig symlink: {e}"),
+                        ))
+                    })?;
+            }
+        } else {
+            let _ = fs::remove_file(outdir.join(format!("{}.files.sig", db.name)));
         }
     }
 
@@ -139,11 +171,31 @@ pub fn deploy_repo(db: &RepoDb, packages_dir: &Path, outdir: &Path) -> XpkgResul
         }
     }
 
-    // ── Copy history-referenced versions (downgrade candidates) ─────
+    // ── Copy the signed history index ───────────────────────────────
     // The database only lists the newest version per package; the history
     // index may reference older artifacts that consumers can still install.
     let hist_path = history_path(&db.db_path);
     if hist_path.exists() {
+        let hist_dest = outdir.join(crate::repo::history::HISTORY_FILENAME);
+        if hist_path != hist_dest {
+            fs::copy(&hist_path, &hist_dest).map_err(|e| {
+                XpkgError::Io(std::io::Error::new(e.kind(), format!("copy history: {e}")))
+            })?;
+        }
+        let hist_sig_src = PathBuf::from(format!("{}.sig", hist_path.display()));
+        let hist_sig_dest = PathBuf::from(format!("{}.sig", hist_dest.display()));
+        if hist_sig_src.exists() {
+            if hist_sig_src != hist_sig_dest {
+                fs::copy(&hist_sig_src, &hist_sig_dest).map_err(|e| {
+                    XpkgError::Io(std::io::Error::new(
+                        e.kind(),
+                        format!("copy history sig: {e}"),
+                    ))
+                })?;
+            }
+        } else if hist_sig_dest.exists() {
+            let _ = fs::remove_file(&hist_sig_dest);
+        }
         if let Ok(history) = read_history(&hist_path, &db.name) {
             for versions in history.packages.values() {
                 for version in versions {
@@ -331,5 +383,57 @@ mod tests {
 
         let loaded = read_files_db(&files_dest).unwrap();
         assert_eq!(loaded, files);
+    }
+    #[cfg(unix)]
+    #[test]
+    fn test_deploy_publishes_db_files_and_history_signature_symlinks() {
+        let tmp = tempfile::tempdir().unwrap();
+        let db_path = tmp.path().join("myrepo.db.tar.zst");
+
+        let mut db = RepoDb::new("myrepo", db_path.clone());
+        add_entry(&mut db, make_entry("foo"));
+        write_db(&db).unwrap();
+        let db_sig = tmp.path().join("myrepo.db.tar.zst.sig");
+        fs::write(&db_sig, b"db signature").unwrap();
+
+        let mut files = std::collections::BTreeMap::new();
+        files.insert("foo-1.0.0-1".to_string(), vec!["usr/bin/foo".to_string()]);
+        let files_src = crate::repo::files::files_db_path(&db_path);
+        crate::repo::files::write_files_db(&files_src, &files).unwrap();
+        fs::write(format!("{}.sig", files_src.display()), b"files signature").unwrap();
+
+        let history = crate::repo::history::RepoHistory::new("myrepo", "x86_64");
+        let history_src = crate::repo::history::history_path(&db_path);
+        crate::repo::history::write_history(&history_src, &history).unwrap();
+        fs::write(
+            format!("{}.sig", history_src.display()),
+            b"history signature",
+        )
+        .unwrap();
+
+        let out = tmp.path().join("out");
+        deploy_repo(&db, tmp.path(), &out).unwrap();
+
+        for name in ["myrepo.db.sig", "myrepo.files.sig"] {
+            let link = out.join(name);
+            assert!(
+                link.symlink_metadata().unwrap().file_type().is_symlink(),
+                "{name} must be a symlink"
+            );
+            assert!(link.is_file(), "{name} must resolve to the signature");
+        }
+        assert_eq!(
+            fs::read(out.join("myrepo.db.sig")).unwrap(),
+            b"db signature"
+        );
+        assert_eq!(
+            fs::read(out.join("myrepo.files.sig")).unwrap(),
+            b"files signature"
+        );
+        assert!(out.join("history.json").is_file());
+        assert_eq!(
+            fs::read(out.join("history.json.sig")).unwrap(),
+            b"history signature"
+        );
     }
 }

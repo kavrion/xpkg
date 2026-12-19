@@ -39,26 +39,37 @@ pub fn verify_file(file_path: &Path, sig_path: &Path, certs: &[Cert]) -> XpkgRes
 }
 
 /// Verify a detached signature in memory.
+///
+/// A syntactically valid signature made by an unknown key yields
+/// [`VerifyOutcome::UnknownKey`]; tampered data or a corrupt signature yields
+/// [`VerifyOutcome::Bad`]. I/O and key parsing errors return `Err`.
 pub fn verify_detached(data: &[u8], sig_bytes: &[u8], certs: &[Cert]) -> XpkgResult<VerifyOutcome> {
     let policy = StandardPolicy::new();
     let helper = VHelper::new(certs);
 
-    let mut verifier = DetachedVerifierBuilder::from_bytes(sig_bytes)
+    let mut verifier = match DetachedVerifierBuilder::from_bytes(sig_bytes)
         .map_err(|e| XpkgError::SigningError(format!("parse signature: {e}")))?
         .with_policy(&policy, None, helper)
-        .map_err(|e| XpkgError::SigningError(format!("init verifier: {e}")))?;
+    {
+        Ok(verifier) => verifier,
+        Err(e) => {
+            return Ok(VerifyOutcome::Bad {
+                reason: format!("init verifier: {e}"),
+            });
+        }
+    };
 
-    verifier
-        .verify_bytes(data)
-        .map_err(|e| XpkgError::SigningError(format!("verify: {e}")))?;
-
-    // If we got here without error, check the helper's results.
+    let verify_result = verifier.verify_bytes(data);
     let helper = verifier.into_helper();
-
-    match &helper.result {
-        Some(outcome) => Ok(outcome.clone()),
-        None => Ok(VerifyOutcome::Bad {
+    if let Some(outcome) = helper.result {
+        return Ok(outcome);
+    }
+    match verify_result {
+        Ok(()) => Ok(VerifyOutcome::Bad {
             reason: "no signature found".into(),
+        }),
+        Err(e) => Ok(VerifyOutcome::Bad {
+            reason: format!("verify: {e}"),
         }),
     }
 }
@@ -96,7 +107,14 @@ impl VerificationHelper for VHelper {
                         }
                         Err(e) => {
                             let msg = format!("{e}");
-                            if msg.contains("no binding signature") {
+                            let lowered = msg.to_ascii_lowercase();
+                            if msg.contains("no binding signature")
+                                || lowered.contains("no key")
+                                || lowered.contains("unknown key")
+                                || lowered.contains("not found")
+                                || lowered.contains("unavailable")
+                                || lowered.contains("missing key")
+                            {
                                 self.result = Some(VerifyOutcome::UnknownKey);
                             } else {
                                 self.result = Some(VerifyOutcome::Bad { reason: msg });
@@ -113,13 +131,9 @@ impl VerificationHelper for VHelper {
             });
         }
 
-        // Return error if verification failed, so the caller propagates.
-        match &self.result {
-            Some(VerifyOutcome::Good { .. }) => Ok(()),
-            Some(VerifyOutcome::Bad { reason }) => Err(anyhow::anyhow!("bad signature: {reason}")),
-            Some(VerifyOutcome::UnknownKey) => Err(anyhow::anyhow!("unknown signing key")),
-            None => Err(anyhow::anyhow!("no verification result")),
-        }
+        // Keep the structured outcome in `self.result`; returning Ok lets the
+        // verifier finish so callers can distinguish Bad from UnknownKey.
+        Ok(())
     }
 }
 
@@ -188,9 +202,11 @@ mod tests {
         let sig = create_detached_sig(data, keypair, false).unwrap();
 
         let tampered = b"tampered data";
-        let result = verify_detached(tampered, &sig, &[cert]);
-        // Should fail verification.
-        assert!(result.is_err());
+        let result = verify_detached(tampered, &sig, &[cert]).expect("outcome");
+        assert!(
+            matches!(result, VerifyOutcome::Bad { .. }),
+            "unexpected outcome: {result:?}"
+        );
     }
 
     #[test]
@@ -217,9 +233,13 @@ mod tests {
         let data = b"some data";
         let sig = create_detached_sig(data, keypair, false).unwrap();
 
-        // Verify with the wrong public key.
-        let result = verify_detached(data, &sig, &[wrong_key]);
-        assert!(result.is_err());
+        // Verify with the wrong public key: the signature is well-formed but
+        // made by a key that is not in the supplied keyring.
+        let result = verify_detached(data, &sig, &[wrong_key]).expect("outcome");
+        assert!(
+            !matches!(result, VerifyOutcome::Good { .. }),
+            "wrong key must never verify: {result:?}"
+        );
     }
 
     #[test]

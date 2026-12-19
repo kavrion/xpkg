@@ -2838,6 +2838,7 @@ dependencies = [
  "anyhow",
  "clap",
  "flate2",
+ "sequoia-openpgp",
  "serde_json",
  "sha2",
  "tar",

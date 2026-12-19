@@ -88,6 +88,10 @@ myrepo/
 └── ...
 ```
 
+`deploy_repo` also copies `history.json` (and its `.sig`) and creates
+`<repo>.db.sig` / `<repo>.files.sig` symlinks matching the `.db`/`.files`
+symlinks, so HTTP clients can fetch signatures at the paths `xpm` expects.
+
 xpkg includes a deploy helper to generate this layout automatically:
 
 ```rust
