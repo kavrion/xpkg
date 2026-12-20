@@ -125,10 +125,11 @@ cp ../../packages/*.xp .
 4. Push to GitHub and enable Pages for the repository
 5. Configure xpm to use the repository:
 
-```ini
-# /etc/xpm/xpm.conf or user config
-[xrepo]
-Server = https://equislinux.github.io/xrepo/x86_64
+```toml
+# /etc/xpm.conf
+[[repo]]
+name = "xrepo"
+server = ["https://equislinux.github.io/xrepo/x86_64"]
 ```
 
 ---

@@ -67,6 +67,7 @@ xpkg/
 | `archive` | Creación del archivo `.xp` y stripping de ELF | `archive/{mod,pack,strip}.rs` |
 | `lint` | Framework de linting + reglas (permisos, rutas, metadatos, dependencias, ELF) | `lint/{mod,rules,permissions,paths,metadata,dependency,elf,report}.rs` |
 | `signing` | Firma/verificación OpenPGP (sequoia-openpgp) | `signing/{mod,keys,sign,verify}.rs` |
+| `kavrion` | Builders e inspección de paquetes de kernel Kavrion y módulos KMA | `kavrion/{mod,types,kernel,module,inspect,validate}.rs` |
 | `repo` | Gestión de bases de datos de repositorio (leer/escribir, add/remove, inspect, deploy) | `repo/{mod,types,desc,db,inspect,deploy}.rs` |
 
 ## El pipeline de build

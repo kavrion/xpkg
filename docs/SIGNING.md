@@ -46,7 +46,7 @@ Edit `~/.config/xpkg/xpkg.conf`:
 ```toml
 [options]
 sign = true
-sign_key = "/home/youruser/.config/xpkg/signing.key"
+sign_key = "/path/to/signing.key"
 ```
 
 | Setting | Description |
