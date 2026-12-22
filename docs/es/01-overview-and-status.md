@@ -52,15 +52,16 @@ paquete y estructuras de metadata, pero son binarios independientes.
 `xpkg` no es un proyecto pendiente: es el constructor del **endpoint nativo
 `.xp`** que `xpm` consume de extremo a extremo.
 
-- **Pipeline del endpoint.** `x-repo/scripts/build-xp.sh` construye y firma
-  todos los paquetes X (`xpm`, `xpkg`, `x-release`, `x-dev` vía XBUILD;
-  `opencode-bin`, `x-scripts` vía PKGBUILD) y
+- **Pipeline del endpoint.** `x-repo/scripts/build-xp.sh` construye y firma el
+  conjunto actual de paquetes X/Kavrion con `xpkg` (XBUILD o PKGBUILD;
+  herramientas nativas y paquetes Kavrion de kernel/política/scripts) y
   regenera `public/x/x86_64` (base de datos, `history.json`, `SHA256SUMS`),
   publicado en GitHub Pages en `https://equislinux.github.io/x-repo/x/x86_64/`.
-- **Dos vías paralelas.** El sistema se aprovisiona todavía a través del
-  repositorio pacman `[x]` construido con `build-packages.sh` (makepkg +
-  `repo-add`); el endpoint nativo `.xp` es el canal orientado a `xpm`. Cada
-  release regenera ambos.
+- **Flujo online activo.** Los sistemas se instalan online con `xpm` desde el
+  endpoint nativo `.xp`; los paquetes AUR se construyen con los chroots limpios
+  de `xpm build` y las transacciones pasan por `xpm` mediante `xpm-aur`. La
+  integración del helper AUR vive fuera de `xpkg`. El repositorio `[x]`
+  compatible con pacman sigue disponible como canal de compatibilidad.
 - **Consumido de extremo a extremo.** `xpm sync`, `search`, la resolución de
   dependencias e `install` se validaron contra el endpoint publicado; la suite
   de ciclo de vida xpkg↔xpm construye con xpkg e instala/actualiza/elimina con

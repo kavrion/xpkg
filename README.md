@@ -56,9 +56,9 @@ Current version: `0.1.0`. Development status and milestones: [ROADMAP.md](ROADMA
 
 ## Testing
 
-Run the workspace suite offline with `scripts/repo-cargo.sh xpkg test --offline`
-from the kernel workspace. The `xpkg`↔`xpm` lifecycle tests skip themselves when
-no `xpm` binary is available (`XPM_BIN` or a sibling checkout). The resolver E2E
+Run the workspace suite offline from the repository root with
+`cargo test --workspace --offline`. The `xpkg`↔`xpm` lifecycle tests skip
+themselves when no `xpm` binary is available (`XPM_BIN` or a sibling checkout). The resolver E2E
 asserts dependency order through `xpm install --print` because `xpm install`
 prints the plan summary but not per-package download lines, and then verifies
 the installed files and local database.

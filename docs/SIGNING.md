@@ -46,7 +46,7 @@ Edit `~/.config/xpkg/xpkg.conf`:
 ```toml
 [options]
 sign = true
-sign_key = "/home/youruser/.config/xpkg/signing.key"
+sign_key = "/path/to/signing.key"
 ```
 
 | Setting | Description |
@@ -84,7 +84,12 @@ Output:
 xpkg repo-add myrepo.db.tar.zst hello-2.12-1-x86_64.xp --sign
 ```
 
-This signs the database file as well, producing `myrepo.db.tar.zst.sig`.
+This signs the database (`myrepo.db.tar.zst.sig`), the files database
+(`myrepo.files.tar.zst.sig`) and `history.json` (`history.json.sig`) with
+`sign_key`. When `sign_key` is set, subsequent `repo-add`/`repo-remove` runs
+refresh those signatures and remove stale `.sig` files if signing becomes
+unavailable. `deploy_repo` publishes `<repo>.db.sig` and `<repo>.files.sig`
+symlinks so clients can fetch signatures at the ALPM-style paths.
 
 ---
 
@@ -105,6 +110,7 @@ xpkg verify hello-2.12-1-x86_64.xp --key trusted-keyring.gpg
 | `Valid signature (key A1B2C3D4)` | Signature is good, key is trusted |
 | `signature made by an unknown key` | Signature is valid but the key is not in your keyring |
 | `bad signature: ...` | File has been tampered with or signature is corrupt |
+| `signature made by an unknown key` | Signature is valid but the key is not in the supplied keyring |
 
 ---
 

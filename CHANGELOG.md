@@ -16,6 +16,18 @@ All notable changes to this project are documented in this file.
   unit tests.
 - `docs/kavrion.md`: layouts, metadata schema, examples and limits.
 - CLI reference, README and packaging documentation for the Kavrion commands.
+- Signed repository generation: `repo-add`/`repo-remove` sign the database,
+  files database and history index with the configured key (and remove stale
+  signatures when the key disappears); `deploy_repo` publishes `.db.sig` and
+  `.files.sig` symlinks and copies `history.json` with its signature.
+- PKGBUILD compatibility: `install=` scripts are packaged as `.INSTALL`, all
+  dependency/provides/conflicts/replaces arrays expand PKGBUILD variables, and
+  long paths are covered by build/info tests.
+- Deterministic, atomic repository writes: `.db`, `.files` and `history.json`
+  are written through temp-file + fsync + rename and are byte-reproducible.
+- `xpkg verify` now distinguishes invalid signatures (`Bad`) from valid
+  signatures made by an unknown key (`UnknownKey`) instead of flattening both
+  into a generic error.
 
 ### Fixed
 

@@ -88,6 +88,10 @@ myrepo/
 └── ...
 ```
 
+`deploy_repo` also copies `history.json` (and its `.sig`) and creates
+`<repo>.db.sig` / `<repo>.files.sig` symlinks matching the `.db`/`.files`
+symlinks, so HTTP clients can fetch signatures at the paths `xpm` expects.
+
 xpkg includes a deploy helper to generate this layout automatically:
 
 ```rust
@@ -121,10 +125,11 @@ cp ../../packages/*.xp .
 4. Push to GitHub and enable Pages for the repository
 5. Configure xpm to use the repository:
 
-```ini
-# /etc/xpm/xpm.conf or user config
-[xrepo]
-Server = https://equislinux.github.io/xrepo/x86_64
+```toml
+# /etc/xpm.conf
+[[repo]]
+name = "xrepo"
+server = ["https://equislinux.github.io/xrepo/x86_64"]
 ```
 
 ---

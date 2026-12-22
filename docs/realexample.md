@@ -4,6 +4,11 @@ This document records a real, reproducible packaging run for `xfetch` using `xpk
 
 Execution date: 2026-03-17
 
+Path conventions for this document:
+
+- sibling checkouts are referenced relative to the workspace directory that holds `xfetch/`, `xpkg/`, `xpm/` and `x-repo/`;
+- `/srv/xpkg-example` is a generic scratch location for build outputs, temporary repositories and test configuration files.
+
 ## Goals
 
 1. Create an `XBUILD` recipe for `xfetch`.
@@ -22,10 +27,10 @@ The project owner moved from the personal `xscriptor` account to the `equislinux
 
 ## Repositories Used
 
-- `~/Documents/repos/xpkgrepos/xfetch`
-- `~/Documents/repos/xpkgrepos/xpkg`
-- `~/Documents/repos/xpkgrepos/xpm`
-- `~/Documents/repos/xpkgrepos/x-repo`
+- `xfetch/`
+- `xpkg/`
+- `xpm/`
+- `x-repo/`
 
 `xfetch` snapshot used:
 
@@ -36,7 +41,7 @@ The project owner moved from the personal `xscriptor` account to the `equislinux
 
 File:
 
-- `~/Documents/repos/xpkgrepos/xfetch/packaging/xpkg/XBUILD`
+- `xfetch/packaging/xpkg/XBUILD`
 
 Recipe content:
 
@@ -85,12 +90,14 @@ cp -a logos \"$PKGDIR/usr/share/xfetch/\"
 
 ### 1. Build package
 
+From the workspace root:
+
 ```bash
-cd ~/Documents/repos/xpkgrepos/xpkg
+cd xpkg
 cargo run -p xpkg -- build \
-  -f ~/Documents/repos/xpkgrepos/xfetch/packaging/xpkg/XBUILD \
-  --builddir /tmp/xpkg-real2-build \
-  --outdir /tmp/xpkg-real2-out \
+  -f ../xfetch/packaging/xpkg/XBUILD \
+  --builddir /srv/xpkg-example/build \
+  --outdir /srv/xpkg-example/out \
   --no-check -vv
 ```
 
@@ -99,14 +106,14 @@ Main result:
 - Build succeeded.
 - Binary stripping applied (`Stripped 1 ELF binaries`).
 - Artifact generated:
-  - `/tmp/xpkg-real2-out/xfetch-0.1.0-1-x86_64.xp`
+  - `/srv/xpkg-example/out/xfetch-0.1.0-1-x86_64.xp`
   - reported size: `1302.1 KiB`
 
 ### 2. Inspect package metadata
 
 ```bash
-cd ~/Documents/repos/xpkgrepos/xpkg
-cargo run -p xpkg -- info /tmp/xpkg-real2-out/xfetch-0.1.0-1-x86_64.xp --files
+cd xpkg
+cargo run -p xpkg -- info /srv/xpkg-example/out/xfetch-0.1.0-1-x86_64.xp --files
 ```
 
 Key output:
@@ -124,8 +131,8 @@ Key output:
 ### 3. Lint package
 
 ```bash
-cd ~/Documents/repos/xpkgrepos/xpkg
-cargo run -p xpkg -- lint /tmp/xpkg-real2-out/xfetch-0.1.0-1-x86_64.xp
+cd xpkg
+cargo run -p xpkg -- lint /srv/xpkg-example/out/xfetch-0.1.0-1-x86_64.xp
 ```
 
 Result:
@@ -136,7 +143,7 @@ Result:
 ### 4. Compute checksum
 
 ```bash
-cd /tmp/xpkg-real2-out
+cd /srv/xpkg-example/out
 sha256sum xfetch-0.1.0-1-x86_64.xp
 ```
 
@@ -149,33 +156,33 @@ Checksum:
 ### 1. Create repository database
 
 ```bash
-mkdir -p /tmp/xpkg-real-repo/xlocal/os/x86_64
-cd ~/Documents/repos/xpkgrepos/xpkg
+mkdir -p /srv/xpkg-example/repo/xlocal/os/x86_64
+cd xpkg
 cargo run -p xpkg -- repo-add \
-  /tmp/xpkg-real-repo/xlocal/os/x86_64/xlocal.db.tar.gz \
-  /tmp/xpkg-real2-out/xfetch-0.1.0-1-x86_64.xp
+  /srv/xpkg-example/repo/xlocal/os/x86_64/xlocal.db.tar.gz \
+  /srv/xpkg-example/out/xfetch-0.1.0-1-x86_64.xp
 ```
 
 ### 2. Expose pacman-style filename for xpm sync
 
 ```bash
-cp /tmp/xpkg-real-repo/xlocal/os/x86_64/xlocal.db.tar.gz /tmp/xpkg-real-repo/xlocal/os/x86_64/xlocal.db
-cp /tmp/xpkg-real2-out/xfetch-0.1.0-1-x86_64.xp /tmp/xpkg-real-repo/xlocal/os/x86_64/
+cp /srv/xpkg-example/repo/xlocal/os/x86_64/xlocal.db.tar.gz /srv/xpkg-example/repo/xlocal/os/x86_64/xlocal.db
+cp /srv/xpkg-example/out/xfetch-0.1.0-1-x86_64.xp /srv/xpkg-example/repo/xlocal/os/x86_64/
 ```
 
 ### 3. Sync with xpm
 
 Config file used:
 
-- `/tmp/xpm-realexample.conf`
+- `/srv/xpkg-example/xlocal.conf`
 
 ```toml
 [options]
 root_dir = "/"
-db_path = "/tmp/xpm-real-db"
-cache_dir = "/tmp/xpm-real-cache"
-log_file = "/tmp/xpm-real.log"
-gpg_dir = "/tmp/xpm-real-gpg"
+db_path = "/srv/xpkg-example/xpm-db"
+cache_dir = "/srv/xpkg-example/xpm-cache"
+log_file = "/srv/xpkg-example/xpm.log"
+gpg_dir = "/srv/xpkg-example/xpm-gpg"
 sig_level = "optional"
 parallel_downloads = 2
 color = true
@@ -184,14 +191,14 @@ architecture = "x86_64"
 
 [[repo]]
 name = "xlocal"
-server = ["file:///tmp/xpkg-real-repo/$repo/os/$arch"]
+server = ["file:///srv/xpkg-example/repo/$repo/os/$arch"]
 ```
 
 Run:
 
 ```bash
-cd ~/Documents/repos/xpkgrepos/xpm
-cargo run -p xpm -- --config /tmp/xpm-realexample.conf sync
+cd xpm
+cargo run -p xpm -- --config /srv/xpkg-example/xlocal.conf sync
 ```
 
 Result:
@@ -208,18 +215,19 @@ This reproduces the same flow directly in the `x-repo` publish directory used fo
 ### 1. Add package to x-repo database
 
 ```bash
-mkdir -p ~/Documents/repos/xpkgrepos/x-repo/public/repo/x86_64
-cd ~/Documents/repos/xpkgrepos/xpkg
+cd xpkg
+mkdir -p ../x-repo/public/repo/x86_64
 cargo run -p xpkg -- repo-add \
-  ~/Documents/repos/xpkgrepos/x-repo/public/repo/x86_64/x.db.tar.gz \
-  /tmp/xpkg-real2-out/xfetch-0.1.0-1-x86_64.xp
+  ../x-repo/public/repo/x86_64/x.db.tar.gz \
+  /srv/xpkg-example/out/xfetch-0.1.0-1-x86_64.xp
 ```
 
-### 2. Prepare static files expected by current xpm sync
+### 2. Prepare static files expected by xpm sync
 
 ```bash
-cp ~/Documents/repos/xpkgrepos/x-repo/public/repo/x86_64/x.db.tar.gz \
-   ~/Documents/repos/xpkgrepos/x-repo/public/repo/x86_64/x.db
+cd xpkg
+cp ../x-repo/public/repo/x86_64/x.db.tar.gz \
+   ../x-repo/public/repo/x86_64/x.db
 ```
 
 The `.xp` artifact is intentionally **not** copied into `x-repo`.
@@ -231,15 +239,17 @@ For this run, it is hosted in `xfetch` Releases:
 
 Config file used:
 
-- `/tmp/xpm-realexample-xrepo.conf`
+- `/srv/xpkg-example/xrepo.conf`
+
+Point the server below at the absolute path of the local `x-repo/public/repo` checkout.
 
 ```toml
 [options]
 root_dir = "/"
-db_path = "/tmp/xpm-real-db-xrepo"
-cache_dir = "/tmp/xpm-real-cache-xrepo"
-log_file = "/tmp/xpm-real-xrepo.log"
-gpg_dir = "/tmp/xpm-real-gpg"
+db_path = "/srv/xpkg-example/xpm-db-xrepo"
+cache_dir = "/srv/xpkg-example/xpm-cache-xrepo"
+log_file = "/srv/xpkg-example/xpm-xrepo.log"
+gpg_dir = "/srv/xpkg-example/xpm-gpg"
 sig_level = "optional"
 parallel_downloads = 2
 color = true
@@ -248,14 +258,14 @@ architecture = "x86_64"
 
 [[repo]]
 name = "x"
-server = ["file://$HOME/Documents/repos/xpkgrepos/x-repo/public/repo/$arch"]
+server = ["file:///srv/x-repo/public/repo/$arch"]
 ```
 
 Run:
 
 ```bash
-cd ~/Documents/repos/xpkgrepos/xpm
-cargo run -p xpm -- --config /tmp/xpm-realexample-xrepo.conf sync
+cd xpm
+cargo run -p xpm -- --config /srv/xpkg-example/xrepo.conf sync
 ```
 
 Result:
@@ -269,28 +279,27 @@ Result:
 
 Persistent repository files:
 
-- `~/Documents/repos/xpkgrepos/xfetch/packaging/xpkg/XBUILD`
-- `~/Documents/repos/xpkgrepos/xpkg/docs/realexample.md`
-- `~/Documents/repos/xpkgrepos/x-repo/public/repo/x86_64/x.db.tar.gz`
-- `~/Documents/repos/xpkgrepos/x-repo/public/repo/x86_64/x.db`
+- `xfetch/packaging/xpkg/XBUILD`
+- `xpkg/docs/realexample.md`
+- `x-repo/public/repo/x86_64/x.db.tar.gz`
+- `x-repo/public/repo/x86_64/x.db`
 
 Temporary execution files:
 
-- `/tmp/xpkg-real2-build/`
-- `/tmp/xpkg-real2-out/`
-- `/tmp/xpkg-real-repo/`
-- `/tmp/xpm-real-db/`
-- `/tmp/xpm-real-cache/`
-- `/tmp/xpm-realexample.conf`
-- `/tmp/xpm-real-db-xrepo/`
-- `/tmp/xpm-real-cache-xrepo/`
-- `/tmp/xpm-realexample-xrepo.conf`
+- `/srv/xpkg-example/build/`
+- `/srv/xpkg-example/out/`
+- `/srv/xpkg-example/repo/`
+- `/srv/xpkg-example/xpm-db/`
+- `/srv/xpkg-example/xpm-cache/`
+- `/srv/xpkg-example/xlocal.conf`
+- `/srv/xpkg-example/xpm-db-xrepo/`
+- `/srv/xpkg-example/xpm-cache-xrepo/`
+- `/srv/xpkg-example/xrepo.conf`
 
 ## Notes
 
 - This validates packaging and repository metadata generation with `xpkg`.
 - This also validates `xpm sync` against static `file://` repo layouts, including `x-repo`.
-- Current `xpm` implementation only syncs `.db`/`.files` mirrors. Package download/install flow is part of Phase 7.
-- To use metadata-only repos with package artifacts in external hosting (for example GitHub Releases), package fetch URL composition must be implemented in `xpm` install/fetch flow.
-- Full install/remove transaction testing in `xpm` still depends on Phase 7 implementation.
+- Current `xpm` supports dependency resolution, package download, signature/checksum verification, install, upgrade, remove, rollback and diff, including installations from repositories carrying `.xp` artifacts and package URLs hosted externally (for example GitHub Releases).
+- The original run exercised `xpm sync`; full install/remove transaction coverage lives in the xpkg↔xpm lifecycle suite (`tests/e2e_xpm_lifecycle.rs`) and xpm's CLI journey tests.
 - Before publishing upstream, update any remaining `xscriptor` links in docs/workflows to `equislinux` where applicable.

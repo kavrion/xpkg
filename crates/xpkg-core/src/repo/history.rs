@@ -170,11 +170,11 @@ pub fn write_history(path: &Path, history: &RepoHistory) -> XpkgResult<()> {
         .map_err(|e| XpkgError::Repo(format!("serialize history: {e}")))?;
     json.push('\n');
 
-    fs::write(path, json).map_err(|e| {
-        XpkgError::Io(std::io::Error::new(
-            e.kind(),
-            format!("write history {}: {e}", path.display()),
-        ))
+    crate::repo::db::write_atomic(path, json.as_bytes()).map_err(|e| {
+        XpkgError::Io(std::io::Error::other(format!(
+            "write history {}: {e}",
+            path.display()
+        )))
     })
 }
 

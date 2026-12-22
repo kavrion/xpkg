@@ -31,18 +31,6 @@ pub fn parse_pkgbuild_str(input: &str) -> Result<Recipe, XpkgError> {
     let pkgdesc = extract_var(input, "pkgdesc").unwrap_or_default();
     let url = extract_var(input, "url");
 
-    let license = extract_array(input, "license");
-    let arch = extract_array(input, "arch");
-    let provides = extract_array(input, "provides");
-    let conflicts = extract_array(input, "conflicts");
-    let replaces = extract_array(input, "replaces");
-    let backup = extract_array(input, "backup");
-
-    let depends = extract_array(input, "depends");
-    let makedepends = extract_array(input, "makedepends");
-    let checkdepends = extract_array(input, "checkdepends");
-    let optdepends = extract_array(input, "optdepends");
-
     let vars = pkg_vars(
         &pkgname,
         &pkgver,
@@ -51,11 +39,26 @@ pub fn parse_pkgbuild_str(input: &str) -> Result<Recipe, XpkgError> {
         input,
     );
     let expand = |s: &str| expand_vars(s, &vars);
+    let expand_array = |name: &str| -> Vec<String> {
+        extract_array(input, name)
+            .into_iter()
+            .map(|value| expand(&value))
+            .collect()
+    };
 
-    let source: Vec<String> = extract_array(input, "source")
-        .into_iter()
-        .map(|s| expand(&s))
-        .collect();
+    let license = expand_array("license");
+    let arch = expand_array("arch");
+    let provides = expand_array("provides");
+    let conflicts = expand_array("conflicts");
+    let replaces = expand_array("replaces");
+    let backup = extract_array(input, "backup");
+
+    let depends = expand_array("depends");
+    let makedepends = expand_array("makedepends");
+    let checkdepends = expand_array("checkdepends");
+    let optdepends = expand_array("optdepends");
+
+    let source = expand_array("source");
     let sha256sums = extract_array(input, "sha256sums");
     let sha512sums = extract_array(input, "sha512sums");
 
@@ -97,6 +100,40 @@ pub fn parse_pkgbuild_str(input: &str) -> Result<Recipe, XpkgError> {
             package,
         },
     })
+}
+
+/// Resolve the `.INSTALL` script referenced by a PKGBUILD `install=` field.
+///
+/// Returns `Ok(None)` when the PKGBUILD does not declare an install script.
+/// A declared but missing file is a recipe error (makepkg rejects it too).
+pub fn pkgbuild_install_script_path(
+    pkgbuild_path: &std::path::Path,
+) -> Result<Option<std::path::PathBuf>, XpkgError> {
+    let contents = std::fs::read_to_string(pkgbuild_path).map_err(|e| {
+        XpkgError::RecipeParse(format!("failed to read {}: {e}", pkgbuild_path.display()))
+    })?;
+    let Some(raw) = extract_var(&contents, "install") else {
+        return Ok(None);
+    };
+    let raw = raw.trim();
+    if raw.is_empty() {
+        return Ok(None);
+    }
+    let path = if std::path::Path::new(raw).is_absolute() {
+        std::path::PathBuf::from(raw)
+    } else {
+        pkgbuild_path
+            .parent()
+            .unwrap_or_else(|| std::path::Path::new("."))
+            .join(raw)
+    };
+    if !path.is_file() {
+        return Err(XpkgError::RecipeParse(format!(
+            "PKGBUILD install script not found: {}",
+            path.display()
+        )));
+    }
+    Ok(Some(path))
 }
 
 // ── Extraction helpers ──────────────────────────────────────────────────────
@@ -415,7 +452,10 @@ package() {
                      source=(\"git+https://example.com/$_pkgname.git\")\n\
                      prepare() {\n  cd \"$_pkgname\"\n}\n";
         let recipe = parse_pkgbuild_str(input).unwrap();
-        assert_eq!(recipe.source.urls[0], "git+https://example.com/realname.git");
+        assert_eq!(
+            recipe.source.urls[0],
+            "git+https://example.com/realname.git"
+        );
         assert!(recipe.build.prepare.contains("cd \"realname\""));
     }
 
@@ -447,6 +487,31 @@ package() {
     fn test_extract_array_multiline() {
         let input = "source=('url1'\n        'url2'\n        'url3')\n";
         assert_eq!(extract_array(input, "source"), vec!["url1", "url2", "url3"]);
+    }
+
+    #[test]
+    fn test_expands_dependency_arrays_and_finds_install_script() {
+        let input = "pkgname=demo\npkgver=1.2\npkgrel=1\n_extra=dep\n\
+                     depends=('glibc' \"$_extra>=1\")\n\
+                     provides=('demo-virtual=$pkgver')\n\
+                     conflicts=('demo-old')\n\
+                     replaces=('demo-legacy')\n\
+                     install=demo.install\n";
+        let recipe = parse_pkgbuild_str(input).unwrap();
+        assert_eq!(recipe.dependencies.depends, vec!["glibc", "dep>=1"]);
+        assert_eq!(recipe.package.provides, vec!["demo-virtual=1.2"]);
+        assert_eq!(recipe.package.conflicts, vec!["demo-old"]);
+        assert_eq!(recipe.package.replaces, vec!["demo-legacy"]);
+
+        let tmp = tempfile::tempdir().unwrap();
+        let pkgbuild = tmp.path().join("PKGBUILD");
+        std::fs::write(&pkgbuild, input).unwrap();
+        let script = tmp.path().join("demo.install");
+        std::fs::write(&script, "post_install() { :; }\n").unwrap();
+        assert_eq!(
+            pkgbuild_install_script_path(&pkgbuild).unwrap(),
+            Some(script)
+        );
     }
 
     #[test]

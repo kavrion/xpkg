@@ -1,7 +1,8 @@
 # xpkg — Generation alignment: version retention and provenance
 
-Context: X Linux rolls the system back with **generations** (whole-root btrfs
-snapshots; `equislinux/scripts`, `docs/en/generations.md`). Generations cover the
+Context: X (Kavrion) rolls the system back with **generations** (whole-root
+btrfs snapshots; generations engine documentation lives in the external
+`equislinux/scripts` repository). Generations cover the
 common case, but **partial downgrades** (one package, without reverting the
 system) need something the current repositories do not provide: old package
 versions still indexed and fetchable. This document proposes that, plus the
@@ -40,8 +41,8 @@ provenance fields a generation manifest needs to be meaningful.
 ```
 
 - `xpm` consumes it for `install <pkg>=<ver>` (see
-  `../xpm/docs/GENERATIONS.md`); the resolver gets a candidate list per
-  version instead of only the latest.
+  [`../../xpm/docs/en/generations.md`](../../xpm/docs/en/generations.md)); the
+  resolver gets a candidate list per version instead of only the latest.
 - The index is signed like the repository database.
 
 ### 3. Provenance in packages
@@ -154,5 +155,6 @@ retention-enabled repo → install with `xpm` → downgrade one package from
 - xpkg does not know about generations, snapshots or boot entries; it only
   guarantees that old versions stay retrievable and that builds are traceable.
 
-See also: `../scripts/docs/en/generations.md` (generations engine),
-`../xpm/docs/GENERATIONS.md` (consumer plan).
+See also: `equislinux/scripts` generations documentation (external
+repository), [`../../xpm/docs/en/generations.md`](../../xpm/docs/en/generations.md)
+(consumer plan).
