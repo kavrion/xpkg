@@ -35,7 +35,7 @@ ecosystem, written entirely in Rust.
 | Kavrion packaging | Native `kavrion-kernel` and KMA `kavrion-module-<name>` package builders |
 
 Project metadata: version `0.1.0`, edition 2021, license
-GPL-3.0-or-later, org `equislinux`, repository `https://github.com/equislinux/xpkg`.
+GPL-3.0-or-later, org `kavrion`, repository `https://github.com/kavrion/xpkg`.
 
 ## Relationship with xpm
 
@@ -74,8 +74,9 @@ endpoint** that `xpm` consumes end to end.
 
 The repository's own `ROADMAP.md` reports:
 
-- **Phases 0-3 complete** - Cargo workspace scaffolded, CLI with 8
-  subcommands, TOML configuration parser, XBUILD/PKGBUILD parsers, recipe
+- **Phases 0-3 complete** - Cargo workspace scaffolded, CLI with 10
+  subcommands (build, lint, new, srcinfo, info, verify, repo-add, repo-remove,
+  repo-prune, kavrion), TOML configuration parser, XBUILD/PKGBUILD parsers, recipe
   validation, srcinfo generator, `xpkg new`, HTTP downloader with retries,
   SHA-256/512 checksum verification, archive extraction (tar.gz/xz/bz2/zst,
   zip), Git clone support and source caching. `xpkg build` wires that pipeline
@@ -88,9 +89,9 @@ The repository's own `ROADMAP.md` reports:
   including the `.files` database maintenance and signing. Phase 9 closed with
   the xpkg↔xpm lifecycle tests and the comparative benchmark vs `makepkg`
   (`cargo test -p xpkg --test bench_makepkg`, methodology and recorded numbers
-  in `docs/BENCHMARKS.md`). The suite counts 265+ unit tests plus integration
-  tests against a local HTTP server, real `makepkg` packages and gzip/xz
-  archives. Phase 10 (post-v1.0 future goals) remains open.
+  in `docs/BENCHMARKS.md`). The last recorded workspace run counted 335 tests
+  (unit plus integration tests against a local HTTP server, real `makepkg`
+  packages and gzip/xz archives). Phase 10 (post-v1.0 future goals) remains open.
 - `docs/realexample.md` records a real end-to-end run: an `xfetch` package was
   built into a `.xp` artifact with xpkg, inspected, linted, added to a local
   ALPM database and a `file://` repository layout under `x-repo`, and synced

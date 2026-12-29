@@ -30,7 +30,7 @@ How to build and install xpkg from source.
 
 ```bash
 # Clone the repository
-git clone https://github.com/equislinux/xpkg.git
+git clone https://github.com/kavrion/xpkg.git
 cd xpkg
 
 # Build in release mode

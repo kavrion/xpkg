@@ -1,12 +1,13 @@
 # xpkg — Generation alignment: version retention and provenance
 
 Context: X (Kavrion) rolls the system back with **generations** (whole-root
-btrfs snapshots; generations engine documentation lives in the external
-`equislinux/scripts` repository). Generations cover the
-common case, but **partial downgrades** (one package, without reverting the
-system) need something the current repositories do not provide: old package
-versions still indexed and fetchable. This document proposes that, plus the
-provenance fields a generation manifest needs to be meaningful.
+btrfs snapshots; the current scripts port lives in `kavrion/packaging` and
+does not include the full `xgen` engine, which remains a future integration).
+Generations cover the common case, but **partial downgrades** (one package,
+without reverting the system) need something the current repositories do not
+provide: old package versions still indexed and fetchable. This document
+proposes that, plus the provenance fields a generation manifest needs to be
+meaningful.
 
 ## Proposal
 
@@ -18,7 +19,7 @@ provenance fields a generation manifest needs to be meaningful.
   exposes the newest version even if old files remain on disk.
 - `xpkg repo-prune --keep N [--dry-run]`: sweep old `.xp`/`.sig` files and
   rebuild the database. Never deletes the current version or a pinned one.
-- The GitHub Pages layout consumed by `equislinux/x-repo` stays unchanged; retention
+- The GitHub Pages layout consumed by `x-repo` stays unchanged; retention
   only adds old files next to the current ones.
 
 ### 2. History index
@@ -155,6 +156,6 @@ retention-enabled repo → install with `xpm` → downgrade one package from
 - xpkg does not know about generations, snapshots or boot entries; it only
   guarantees that old versions stay retrievable and that builds are traceable.
 
-See also: `equislinux/scripts` generations documentation (external
-repository), [`../../xpm/docs/en/generations.md`](../../xpm/docs/en/generations.md)
-(consumer plan).
+See also: [`../../xpm/docs/en/generations.md`](../../xpm/docs/en/generations.md)
+(consumer plan). The full generations engine (`xgen`) is not part of the
+current scripts port in `kavrion/packaging`; it remains a future integration.

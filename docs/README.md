@@ -4,6 +4,9 @@
 environment and produces `.xp` packages ready for installation with `xpm`.
 This index lists the guides, the reference pages and the project documents.
 
+Project metadata: version `0.1.0`, organization `kavrion`, repository
+`https://github.com/kavrion/xpkg`.
+
 ## Start here
 
 - [Installation Guide](INSTALLATION.md) — build from source, requirements and setup.
@@ -46,4 +49,4 @@ The four-part series is available in English and Spanish.
 - [Support](../SUPPORT.md) — where to get help.
 - [Code of conduct](../CODE_OF_CONDUCT.md) — community rules.
 - [License](../LICENSE) — GPL-3.0-or-later.
-- [Wiki](https://github.com/equislinux/wiki) — project documentation.
+- [Wiki (legacy)](https://github.com/equislinux/wiki) — project documentation (historical host).

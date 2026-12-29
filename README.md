@@ -3,7 +3,7 @@
 <p align="center">
   <strong>Package builder for the X</strong><br>
   Build, lint, sign, and publish <code>.xp</code> packages — the developer companion to
-  <a href="https://github.com/equislinux/xpm">xpm</a>.
+  <a href="https://github.com/kavrion/xpm">xpm</a>.
 </p>
 
 <p align="center">
@@ -48,7 +48,7 @@ Start with the [documentation index](docs/README.md). The short path is the
 Project documents: [Roadmap](ROADMAP.md), [Changelog](CHANGELOG.md),
 [Contributing](CONTRIBUTING.md), [Security policy](SECURITY.md),
 [Support](SUPPORT.md), [Code of conduct](CODE_OF_CONDUCT.md),
-[Wiki](https://github.com/equislinux/wiki).
+[Wiki (legacy)](https://github.com/equislinux/wiki).
 
 ## Status
 

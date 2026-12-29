@@ -24,7 +24,7 @@ opcionales: `fakeroot` (método preferido para empaquetar sin root,
 auto-detectado) y `strip` (stripping de ELF, de binutils).
 
 ```bash
-git clone https://github.com/equislinux/xpkg.git
+git clone https://github.com/kavrion/xpkg.git
 cd xpkg
 cargo build --release
 sudo install -Dm755 target/release/xpkg /usr/local/bin/xpkg
@@ -46,6 +46,7 @@ edítalo.
 | `xpkg srcinfo` | Genera salida estilo `.SRCINFO` desde un XBUILD |
 | `xpkg repo-add <db> <pkg>` | Añade un paquete a una base de datos de repositorio |
 | `xpkg repo-remove <db> <name>` | Quita un paquete de una base de datos de repositorio |
+| `xpkg repo-prune <db> --keep <n>` | Poda versiones antiguas de un directorio de repositorio (`--dry-run` previsualiza) |
 | `xpkg kavrion kernel --artifacts <dir> --outdir <dir>` | Construye un paquete `kavrion-kernel` desde los artefactos del kernel e initramfs |
 | `xpkg kavrion module --kmod <file> --meta <file> --outdir <dir>` | Construye un paquete `kavrion-module-<name>` desde un módulo KMA y su TOML |
 | `xpkg kavrion inspect <pkg>` | Valida el layout y las relaciones de un paquete Kavrion de kernel o módulo |
