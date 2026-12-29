@@ -106,7 +106,7 @@ let result = deploy_repo(&db, &output_dir, &[package_path])?;
 
 ## Hosting on GitHub Pages
 
-1. Create a repository (e.g. `equislinux/xrepo`)
+1. Create a repository (e.g. `your-org/xrepo`)
 2. Build your packages with xpkg
 3. Add them to a database:
 
@@ -129,7 +129,7 @@ cp ../../packages/*.xp .
 # /etc/xpm.conf
 [[repo]]
 name = "xrepo"
-server = ["https://equislinux.github.io/xrepo/x86_64"]
+server = ["https://your-org.github.io/xrepo/x86_64"]
 ```
 
 ---

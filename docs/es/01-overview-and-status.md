@@ -35,7 +35,7 @@ ecosistema X, escrito enteramente en Rust.
 | Empaquetado Kavrion | Builders nativos de `kavrion-kernel` y módulos KMA `kavrion-module-<name>` |
 
 Metadata del proyecto: versión `0.1.0`, edición 2021, licencia
-GPL-3.0-or-later, org `equislinux`, repositorio `https://github.com/equislinux/xpkg`.
+GPL-3.0-or-later, org `kavrion`, repositorio `https://github.com/kavrion/xpkg`.
 
 ## Relación con xpm
 
@@ -76,8 +76,9 @@ paquete y estructuras de metadata, pero son binarios independientes.
 
 La `ROADMAP.md` de este repositorio reporta:
 
-- **Fases 0-3 completas** — workspace Cargo creado, CLI con 8 subcomandos,
-  parser de configuración TOML, parsers XBUILD/PKGBUILD, validación de recetas,
+- **Fases 0-3 completas** — workspace Cargo creado, CLI con 10 subcomandos
+  (build, lint, new, srcinfo, info, verify, repo-add, repo-remove, repo-prune,
+  kavrion), parser de configuración TOML, parsers XBUILD/PKGBUILD, validación de recetas,
   generador de srcinfo, `xpkg new`, descargador HTTP con reintentos,
   verificación SHA-256/512, extracción de archivos (tar.gz/xz/bz2/zst, zip),
   soporte de clonado Git y caché de fuentes. `xpkg build` conecta ese pipeline
@@ -90,9 +91,10 @@ La `ROADMAP.md` de este repositorio reporta:
   completas, incluido el mantenimiento y la firma de la base `.files`. La Fase
   9 cerró con los tests de ciclo de vida xpkg↔xpm y el benchmark comparativo
   contra `makepkg` (`cargo test -p xpkg --test bench_makepkg`; metodología y
-  números en `docs/BENCHMARKS.md`). La suite suma 265+ tests unitarios más
-  tests de integración contra un servidor HTTP local, paquetes reales de
-  `makepkg` y archivos gzip/xz. La Fase 10 (objetivos post-v1.0) sigue abierta.
+  números en `docs/BENCHMARKS.md`). El último conteo histórico del workspace
+  registró 335 tests (unitarios más integración contra un servidor HTTP local,
+  paquetes reales de `makepkg` y archivos gzip/xz). La Fase 10 (objetivos
+  post-v1.0) sigue abierta.
 - `docs/realexample.md` registra un run real de extremo a extremo: un paquete
   `xfetch` construido a `.xp` con xpkg, inspeccionado, linteado, agregado a una
   base ALPM local y a un layout `file://` bajo `x-repo`, y sincronizado por

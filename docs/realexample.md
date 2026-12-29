@@ -18,12 +18,15 @@ Path conventions for this document:
 5. Verify that `xpm sync` downloads and parses the `.db`.
 6. Reproduce the same flow directly inside `x-repo` layout.
 
-## Repository URLs (updated owner)
+## Repository URLs
 
-The project owner moved from the personal `xscriptor` account to the `equislinux` organization.
+The project owner moved from the personal `xscriptor` account to the
+`equislinux` organization and later to the `kavrion` organization.
 
-- New repository URL: `https://github.com/equislinux/x-repo`
-- Current GitHub Pages endpoint still used in tooling: `https://equislinux.github.io/x-repo`
+- Current project repositories: `https://github.com/kavrion/xpkg`,
+  `https://github.com/kavrion/xpm` and `https://github.com/kavrion/xpm-aur`.
+- Historical `x-repo` repository URL at the time of the run: `https://github.com/equislinux/x-repo`
+- GitHub Pages endpoint still used in tooling: `https://equislinux.github.io/x-repo`
 
 ## Repositories Used
 
@@ -302,4 +305,4 @@ Temporary execution files:
 - This also validates `xpm sync` against static `file://` repo layouts, including `x-repo`.
 - Current `xpm` supports dependency resolution, package download, signature/checksum verification, install, upgrade, remove, rollback and diff, including installations from repositories carrying `.xp` artifacts and package URLs hosted externally (for example GitHub Releases).
 - The original run exercised `xpm sync`; full install/remove transaction coverage lives in the xpkg↔xpm lifecycle suite (`tests/e2e_xpm_lifecycle.rs`) and xpm's CLI journey tests.
-- Before publishing upstream, update any remaining `xscriptor` links in docs/workflows to `equislinux` where applicable.
+- Any remaining `xscriptor` references in this historical run are provenance only; current project repositories live under the `kavrion` organization and the published Pages endpoint remains under `equislinux.github.io/x-repo`.
